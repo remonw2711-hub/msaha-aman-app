@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مساحة أمان - أ. ريمون وحيد</title>
+  <title>مساحة أمان - D.R Remon Wahid</title>
   <style>
     :root {
       --bg: #fdf6f8;
@@ -98,7 +98,7 @@
 
   <div class="container">
     <div class="card header-card">
-      <h1>مساحة أمان - أ. ريمون وحيد</h1>
+      <h1>مساحة أمان - D.R Remon Wahid</h1>
       <p>للاستشارات النفسية والعلاج الجماعي الموثوق</p>
     </div>
 
@@ -218,28 +218,32 @@
       onSnapshot, getDocs, updateDoc, doc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 1) ضع إعدادات مشروعك الحقيقية من Firebase Console
+    const SPECIALIST_NAME = "D.R Remon Wahid";
+
+    // 1) إعدادات مشروعك الحقيقية من Firebase Console
     const firebaseConfig = {
-      apiKey: "PUT_YOUR_API_KEY",
+      apiKey: "AIzaSyAseWCKpeFbCf4c1fBJVPjNTuHwrTjRmUU",
       authDomain: "remon-therapy.firebaseapp.com",
       projectId: "remon-therapy",
-      storageBucket: "remon-therapy.appspot.com",
-      messagingSenderId: "PUT_SENDER_ID",
-      appId: "PUT_APP_ID"
+      storageBucket: "remon-therapy.firebasestorage.app",
+      messagingSenderId: "883660378756",
+      appId: "1:883660378756:web:ed08ecc263b8af600128d1",
+      measurementId: "G-2SR1008TGW"
     };
 
     // 2) اختياري: Cloudinary لرفع الصور في الشات مجاناً وسريعاً
-    const CLOUDINARY_CLOUD_NAME = ""; // مثال: "dxxxxx"
-    const CLOUDINARY_UPLOAD_PRESET = ""; // مثال: "msaha_aman_unsigned"
+    const CLOUDINARY_CLOUD_NAME = "";
+    const CLOUDINARY_UPLOAD_PRESET = "";
 
-    // 3) رمز دخول الأخصائي المبدئي (غيّره لاحقاً)
-    const ADMIN_PIN = "2711";
+    // 3) رمز دخول الأخصائي
+    const ADMIN_PIN = "remonwaheed28";
 
     let db = null;
     let currentRoom = "";
     let unsubChat = null;
     let pendingImageDataUrl = "";
     let pendingImageFile = null;
+    let isSpecialistMode = false;
 
     try {
       const app = initializeApp(firebaseConfig);
@@ -247,10 +251,9 @@
       document.getElementById("dbDot").classList.add("live");
       document.getElementById("dbStatus").textContent = "متصل بـ Cloud Firestore";
     } catch (e) {
-      document.getElementById("dbStatus").textContent = "وضع محلي (أضف مفاتيح Firebase)";
+      document.getElementById("dbStatus").textContent = "وضع محلي (تحقق من مفاتيح Firebase)";
     }
 
-    // إتاحة الدوال للأزرار
     window.openPanel = (name, el) => {
       document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
       document.getElementById("panel-" + name)?.classList.add("active");
@@ -328,12 +331,13 @@
         box.innerHTML = "";
         snap.forEach((d) => {
           const m = d.data();
+          const isMe = isSpecialistMode ? m.sender === "specialist" : m.sender === "client";
           const div = document.createElement("div");
-          div.className = "msg " + (m.sender === "client" ? "me" : "other");
+          div.className = "msg " + (isMe ? "me" : "other");
           div.innerHTML =
             (m.text ? `<div>${escapeHtml(m.text)}</div>` : "") +
             (m.imageUrl ? `<img src="${m.imageUrl}" alt="مرفق" />` : "") +
-            `<div class="msg-meta">${m.sender === "specialist" ? "أ. ريمون" : "العميل"}</div>`;
+            `<div class="msg-meta">${m.sender === "specialist" ? SPECIALIST_NAME : "العميل"}</div>`;
           box.appendChild(div);
         });
         box.scrollTop = box.scrollHeight;
@@ -364,7 +368,6 @@
         const data = await res.json();
         return data.secure_url || "";
       }
-      // بديل سريع للصور الصغيرة جداً فقط (يُفضّل Cloudinary للإنتاج)
       return pendingImageDataUrl || "";
     }
 
@@ -380,7 +383,7 @@
       if (db) {
         await addDoc(collection(db, "messages"), {
           roomCode: currentRoom,
-          sender: "client",
+          sender: isSpecialistMode ? "specialist" : "client",
           text,
           imageUrl,
           createdAt: serverTimestamp()
@@ -413,76 +416,3 @@
     };
 
     window.copyCallLink = async () => {
-      const url = getCallUrl(false);
-      await navigator.clipboard?.writeText(url);
-      alert("تم نسخ رابط المكالمة:\n" + url);
-    };
-
-    window.openGroupCall = () => {
-      openPanel("room", document.querySelectorAll(".nav-btn")[1]);
-      const frame = document.getElementById("callFrame");
-      frame.src = getCallUrl(false, "MsahaAman-GroupTherapy");
-      frame.style.display = "block";
-    };
-
-    window.sendGroupQuestion = async () => {
-      const qText = document.getElementById("groupQuestion").value.trim();
-      if (!qText) return;
-      if (db) {
-        await addDoc(collection(db, "group_questions"), {
-          text: qText,
-          createdAt: serverTimestamp()
-        });
-      }
-      document.getElementById("groupQuestion").value = "";
-      loadGroupQuestions();
-    };
-
-    async function loadGroupQuestions() {
-      const feed = document.getElementById("groupFeed");
-      if (!db) return;
-      const snap = await getDocs(collection(db, "group_questions"));
-      feed.innerHTML = "";
-      snap.forEach((d) => {
-        const div = document.createElement("div");
-        div.className = "booking-item";
-        div.innerHTML = `<span class="badge">مجهول</span> <div style="margin-top:6px;">${escapeHtml(d.data().text || "")}</div>`;
-        feed.appendChild(div);
-      });
-    }
-
-    window.loadBookings = async () => {
-      const pin = document.getElementById("adminPin").value.trim();
-      if (pin !== ADMIN_PIN) return alert("رمز الدخول غير صحيح");
-      const list = document.getElementById("adminList");
-      if (!db) return;
-      const snap = await getDocs(collection(db, "bookings"));
-      list.innerHTML = "";
-      snap.forEach((d) => {
-        const b = d.data();
-        const div = document.createElement("div");
-        div.className = "booking-item";
-        div.innerHTML = `
-          <strong>${escapeHtml(b.name || "مجهول")}</strong> — <span class="badge">${b.code}</span><br/>
-          <span class="notice">${escapeHtml(b.type || "")} | ${escapeHtml(b.slot || "")} | الحالة: ${b.status || "pending"}</span>
-          <div class="row">
-            <button class="btn small" onclick="openRoomWithCode('${b.code}')">فتح الغرفة</button>
-            <button class="btn secondary small" onclick="confirmBooking('${d.id}')">تأكيد</button>
-          </div>
-        `;
-        list.appendChild(div);
-      });
-    };
-
-    window.confirmBooking = async (id) => {
-      if (!db) return;
-      await updateDoc(doc(db, "bookings", id), { status: "confirmed" });
-      window.loadBookings();
-    };
-
-    function escapeHtml(s) {
-      return s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    }
-  </script>
-</body>
-</html>
