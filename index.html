@@ -214,13 +214,12 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, query, where, orderBy,
+      getFirestore, collection, addDoc, query, where,
       onSnapshot, getDocs, updateDoc, doc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const SPECIALIST_NAME = "D.R Remon Wahid";
 
-    // 1) إعدادات مشروعك الحقيقية من Firebase Console
     const firebaseConfig = {
       apiKey: "AIzaSyAseWCKpeFbCf4c1fBJVPjNTuHwrTjRmUU",
       authDomain: "remon-therapy.firebaseapp.com",
@@ -231,11 +230,8 @@
       measurementId: "G-2SR1008TGW"
     };
 
-    // 2) اختياري: Cloudinary لرفع الصور في الشات مجاناً وسريعاً
     const CLOUDINARY_CLOUD_NAME = "";
     const CLOUDINARY_UPLOAD_PRESET = "";
-
-    // 3) رمز دخول الأخصائي
     const ADMIN_PIN = "remonwaheed28";
 
     let db = null;
@@ -245,22 +241,35 @@
     let pendingImageFile = null;
     let isSpecialistMode = false;
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     try {
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
       document.getElementById("dbDot").classList.add("live");
       document.getElementById("dbStatus").textContent = "متصل بـ Cloud Firestore";
     } catch (e) {
+      console.error(e);
       document.getElementById("dbStatus").textContent = "وضع محلي (تحقق من مفاتيح Firebase)";
     }
 
     window.openPanel = (name, el) => {
       document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
       document.getElementById("panel-" + name)?.classList.add("active");
-      if (el) {
-        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-        el.classList.add("active");
-      }
+
+      const navBtns = document.querySelectorAll(".nav-btn");
+      const order = ["booking", "room", "group", "admin"];
+      navBtns.forEach((b, idx) => {
+        b.classList.toggle("active", el ? b === el : order[idx] === name);
+      });
+
       if (name === "group") loadGroupQuestions();
     };
 
@@ -292,17 +301,20 @@
         createdAt: serverTimestamp()
       };
 
-      if (db) {
-        await addDoc(collection(db, "bookings"), payload);
+      try {
+        if (db) await addDoc(collection(db, "bookings"), payload);
+        document.getElementById("bookingResult").innerHTML =
+          `تم تسجيل الحجز. كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong> — ` +
+          `<button class="btn secondary small" onclick="openRoomWithCode('${escapeHtml(code)}')">ادخل الغرفة الآن</button>`;
+      } catch (e) {
+        console.error(e);
+        document.getElementById("bookingResult").textContent = "تعذر حفظ الحجز: " + (e.message || e);
       }
-      document.getElementById("bookingResult").innerHTML =
-        `تم تسجيل الحجز. كود غرفتك السري: <strong class="badge">${code}</strong> — ` +
-        `<button class="btn secondary small" onclick="openRoomWithCode('${code}')">ادخل الغرفة الآن</button>`;
     };
 
     window.openRoomWithCode = (code) => {
       document.getElementById("roomCodeInput").value = code;
-      openPanel("room", document.querySelectorAll(".nav-btn")[1]);
+      openPanel("room");
       window.joinRoom();
     };
 
@@ -317,30 +329,32 @@
 
       if (unsubChat) unsubChat();
       if (!db) {
-        box.innerHTML = `<div class="notice">أضف مفاتيح Firebase لمزامنة رسائل الغرفة ${code}.</div>`;
+        box.innerHTML = `<div class="notice">أضف مفاتيح Firebase لمزامنة رسائل الغرفة ${escapeHtml(code)}.</div>`;
         return;
       }
 
-      const q = query(
-        collection(db, "messages"),
-        where("roomCode", "==", code),
-        orderBy("createdAt", "asc")
-      );
+      const q = query(collection(db, "messages"), where("roomCode", "==", code));
 
       unsubChat = onSnapshot(q, (snap) => {
+        const rows = [];
+        snap.forEach((d) => rows.push(d.data()));
+        rows.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+
         box.innerHTML = "";
-        snap.forEach((d) => {
-          const m = d.data();
+        rows.forEach((m) => {
           const isMe = isSpecialistMode ? m.sender === "specialist" : m.sender === "client";
           const div = document.createElement("div");
           div.className = "msg " + (isMe ? "me" : "other");
           div.innerHTML =
             (m.text ? `<div>${escapeHtml(m.text)}</div>` : "") +
-            (m.imageUrl ? `<img src="${m.imageUrl}" alt="مرفق" />` : "") +
+            (m.imageUrl ? `<img src="${escapeHtml(m.imageUrl)}" alt="مرفق" />` : "") +
             `<div class="msg-meta">${m.sender === "specialist" ? SPECIALIST_NAME : "العميل"}</div>`;
           box.appendChild(div);
         });
         box.scrollTop = box.scrollHeight;
+      }, (err) => {
+        console.error(err);
+        box.innerHTML = `<div class="notice">تعذر تحميل الرسائل: ${escapeHtml(err.message || err)}</div>`;
       });
     };
 
@@ -378,22 +392,26 @@
       if (!text && !pendingImageFile) return;
 
       document.getElementById("uploadStatus").textContent = "جاري الإرسال...";
-      const imageUrl = await uploadImageIfNeeded();
-
-      if (db) {
-        await addDoc(collection(db, "messages"), {
-          roomCode: currentRoom,
-          sender: isSpecialistMode ? "specialist" : "client",
-          text,
-          imageUrl,
-          createdAt: serverTimestamp()
-        });
+      try {
+        const imageUrl = await uploadImageIfNeeded();
+        if (db) {
+          await addDoc(collection(db, "messages"), {
+            roomCode: currentRoom,
+            sender: isSpecialistMode ? "specialist" : "client",
+            text,
+            imageUrl,
+            createdAt: serverTimestamp()
+          });
+        }
+        input.value = "";
+        pendingImageFile = null;
+        pendingImageDataUrl = "";
+        document.getElementById("chatImgInput").value = "";
+        document.getElementById("uploadStatus").textContent = "";
+      } catch (e) {
+        console.error(e);
+        document.getElementById("uploadStatus").textContent = "فشل الإرسال: " + (e.message || e);
       }
-      input.value = "";
-      pendingImageFile = null;
-      pendingImageDataUrl = "";
-      document.getElementById("chatImgInput").value = "";
-      document.getElementById("uploadStatus").textContent = "";
     };
 
     function getCallUrl(isVideo, customRoom) {
@@ -416,3 +434,98 @@
     };
 
     window.copyCallLink = async () => {
+      const url = getCallUrl(true);
+      try {
+        await navigator.clipboard.writeText(url);
+        alert("تم نسخ رابط المكالمة");
+      } catch {
+        prompt("انسخ الرابط:", url);
+      }
+    };
+
+    window.openGroupCall = () => {
+      const frame = document.getElementById("callFrame");
+      openPanel("room");
+      frame.src = getCallUrl(true, "MsahaAman-GroupTherapy");
+      frame.style.display = "block";
+    };
+
+    window.sendGroupQuestion = async () => {
+      const ta = document.getElementById("groupQuestion");
+      const text = ta.value.trim();
+      if (!text) return;
+      try {
+        if (db) {
+          await addDoc(collection(db, "group_questions"), {
+            text,
+            createdAt: serverTimestamp()
+          });
+        }
+        ta.value = "";
+        await loadGroupQuestions();
+      } catch (e) {
+        console.error(e);
+        alert("تعذر إرسال المشاركة");
+      }
+    };
+
+    async function loadGroupQuestions() {
+      const feed = document.getElementById("groupFeed");
+      if (!db) return;
+      try {
+        const snap = await getDocs(collection(db, "group_questions"));
+        const items = [];
+        snap.forEach(d => items.push(d.data()));
+        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        feed.innerHTML = items.map(it =>
+          `<div class="booking-item">${escapeHtml(it.text)}</div>`
+        ).join("");
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    window.loadBookings = async () => {
+      const pin = document.getElementById("adminPin").value.trim();
+      if (pin !== ADMIN_PIN) return alert("رمز الدخول غير صحيح");
+      isSpecialistMode = true;
+
+      const list = document.getElementById("adminList");
+      if (!db) return (list.textContent = "لا يوجد اتصال بقاعدة البيانات");
+
+      list.innerHTML = `<div class="notice">جاري التحميل...</div>`;
+      try {
+        const snap = await getDocs(collection(db, "bookings"));
+        const items = [];
+        snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        list.innerHTML = items.map(b => `
+          <div class="booking-item">
+            <div><strong>${escapeHtml(b.name || "مجهول")}</strong> — <span class="badge">${escapeHtml(b.code || "")}</span></div>
+            <div class="notice">${escapeHtml(b.type || "")} | ${escapeHtml(b.slot || "بدون موعد")} | الحالة: ${escapeHtml(b.status || "pending")}</div>
+            ${b.note ? `<div class="notice">ملاحظة: ${escapeHtml(b.note)}</div>` : ""}
+            <div class="row">
+              <button class="btn small" onclick="openRoomWithCode('${escapeHtml(b.code || "")}')">دخول الغرفة</button>
+              <button class="btn secondary small" onclick="markBookedDone('${escapeHtml(b.id)}')">تأكيد/إنهاء</button>
+            </div>
+          </div>
+        `).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`;
+      } catch (e) {
+        console.error(e);
+        list.innerHTML = `<div class="notice">تعذر تحميل الحجوزات: ${escapeHtml(e.message || e)}</div>`;
+      }
+    };
+
+    window.markBookedDone = async (id) => {
+      if (!db || !id) return;
+      try {
+        await updateDoc(doc(db, "bookings", id), { status: "confirmed" });
+        await loadBookings();
+      } catch (e) {
+        console.error(e);
+      }
+    };
+  </script>
+</body>
+</html>
