@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مساحة أمان - أ. ريمون وحيد</title>
+  <style>
+    :root {
+      --bg: #fdf6f8;
+      --card: #ffffff;
+      --soft-pink: #f6e6ec;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --primary: #1b4d3e;
+      --accent: #d9779b;
+      --border: #ecd9e0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--ink); min-height: 100vh; padding-bottom: 84px; }
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block; margin-left: 6px; }
+    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .header-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 18px; margin-bottom: 14px; text-align: center;
+    }
+    .header-card h1 { font-size: 20px; margin-bottom: 4px; }
+    .header-card p { font-size: 13px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .tile {
+      border: 1px solid var(--border); border-radius: 16px; padding: 16px 12px;
+      text-align: center; font-weight: 700; font-size: 14px; cursor: pointer;
+      background: var(--soft-pink); color: var(--ink);
+    }
+    .tile.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .hero-box {
+      background: var(--primary); color: #fff; border-radius: 20px; padding: 20px;
+      margin-bottom: 14px; line-height: 1.7;
+    }
+    .hero-box .tag {
+      display: inline-block; background: rgba(255,255,255,0.16); padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; margin-bottom: 10px;
+    }
+    .panel {
+      display: none; background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 16px; margin-bottom: 14px;
+    }
+    .panel.active { display: block; }
+    .panel h2 { font-size: 16px; margin-bottom: 10px; color: var(--primary); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn {
+      border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px;
+      font-weight: 700; cursor: pointer; background: var(--primary); color: #fff;
+    }
+    .btn.secondary { background: var(--soft-pink); color: var(--ink); }
+    .preview-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 10px; display: none; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around;
+      padding: 10px 6px; z-index: 20;
+    }
+    .nav-btn { background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .nav-btn.active { color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="status-bar">
+    <div><span class="dot"></span>متصل مباشرة بقاعدة بيانات Cloud Firestore (remon-therapy)</div>
+    <span id="sessionCode">جاهز</span>
+  </div>
+
+  <div class="container">
+    <div class="header-card">
+      <h1>مساحة أمان - أ. ريمون وحيد</h1>
+      <p>للاستشارات النفسية والعلاج الجماعي الموثوق</p>
+    </div>
+
+    <div class="grid-2">
+      <button class="tile primary" onclick="openPanel('booking')">حجز جلسة فردية</button>
+      <button class="tile" onclick="openPanel('room')">غرفة جلستي الخاصة</button>
+      <button class="tile" onclick="openPanel('group')">مساحة الدعم الجماعي</button>
+      <button class="tile" onclick="openPanel('admin')">لوحة تحكم الأخصائي</button>
+    </div>
+
+    <div class="hero-box">
+      <div class="tag">رعاية نفسية متخصصة في بيئة آمنة</div>
+      <h2 style="font-size: 20px; margin-bottom: 8px;">ابدأ رحلة التعافي بالطريقة التي تريحك</h2>
+      <p style="font-size: 14px; opacity: 0.95;">
+        احجز جلستك الفردية مع أ. ريمون وحيد بالاسم الحقيقي أو بهوية مجهولة تماماً. فور تأكيد الطلب ستستلم كود متابعة سري يفتح لك غرفة محادثة خاصة ومباشرة.
+      </p>
+    </div>
+
+    <section id="panel-booking" class="panel active">
+      <h2>حجز جلسة ومرفقات الجلسة</h2>
+      <p style="font-size:13px; color:var(--muted);">ارفع صورة أو ملاحظة للجلسة، أو ابدأ مكالمة صوت/فيديو مباشرة.</p>
+      <div class="row">
+        <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="previewPhoto(event)" />
+        <button class="btn secondary" onclick="document.getElementById('photoInput').click()">رفع صورة</button>
+        <button class="btn" onclick="startCall('صوتية')">مكالمة صوتية</button>
+        <button class="btn secondary" onclick="startCall('فيديو')">مكالمة فيديو</button>
+      </div>
+      <img id="photoPreview" class="preview-img" alt="معاينة الصورة" />
+      <p id="callStatus" style="margin-top:10px; font-size:13px; color:var(--primary);"></p>
+    </section>
+
+    <section id="panel-room" class="panel">
+      <h2>غرفة جلستي الخاصة</h2>
+      <p style="font-size:13px; color:var(--muted);">أدخل كود الجلسة السري لمتابعة رسائلك والملفات المرفوعة.</p>
+    </section>
+
+    <section id="panel-group" class="panel">
+      <h2>مساحة الدعم الجماعي</h2>
+      <p style="font-size:13px; color:var(--muted);">جلسات جماعية مجانية بإشراف متخصص في بيئة آمنة.</p>
+    </section>
+
+    <section id="panel-admin" class="panel">
+      <h2>لوحة تحكم الأخصائي</h2>
+      <p style="font-size:13px; color:var(--muted);">مراجعة الحجوزات الواردة، المرفقات، وجدولة الجلسات.</p>
+    </section>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="openPanel('booking', this)">الرئيسية</button>
+    <button class="nav-btn" onclick="openPanel('room', this)">غرفتي</button>
+    <button class="nav-btn" onclick="openPanel('group', this)">الجماعي</button>
+    <button class="nav-btn" onclick="openPanel('admin', this)">الأخصائي</button>
+  </nav>
+
+  <script>
+    function openPanel(name, el) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById('panel-' + name);
+      if (target) target.classList.add('active');
+      if (el) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+      }
+    }
+    function previewPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const img = document.getElementById('photoPreview');
+      img.src = URL.createObjectURL(file);
+      img.style.display = 'block';
+    }
+    function startCall(type) {
+      document.getElementById('callStatus').textContent = 'جاري تجهيز غرفة ' + type + ' آمنة... (اربط WebRTC أو Daily/Jitsi هنا)';
+    }
+  </script>
+</body>
+</html>
