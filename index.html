@@ -12,69 +12,92 @@
       --ink: #1f2937;
       --muted: #6b7280;
       --primary: #1b4d3e;
-      --accent: #d9779b;
       --border: #ecd9e0;
+      --ok: #16a34a;
+      --warn: #d97706;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--ink); min-height: 100vh; padding-bottom: 84px; }
+    body { background: var(--bg); color: var(--ink); min-height: 100vh; padding-bottom: 88px; }
     .status-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--border);
-      font-size: 12px; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); position: sticky; top: 0; z-index: 30;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block; margin-left: 6px; }
-    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
-    .header-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
-      padding: 18px; margin-bottom: 14px; text-align: center;
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; margin-left: 6px; }
+    .dot.live { background: var(--ok); }
+    .container { max-width: 560px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 12px;
     }
+    .header-card { text-align: center; }
     .header-card h1 { font-size: 20px; margin-bottom: 4px; }
     .header-card p { font-size: 13px; color: var(--muted); }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
     .tile {
-      border: 1px solid var(--border); border-radius: 16px; padding: 16px 12px;
+      border: 1px solid var(--border); border-radius: 16px; padding: 14px 10px;
       text-align: center; font-weight: 700; font-size: 14px; cursor: pointer;
       background: var(--soft-pink); color: var(--ink);
     }
     .tile.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .hero-box {
-      background: var(--primary); color: #fff; border-radius: 20px; padding: 20px;
-      margin-bottom: 14px; line-height: 1.7;
-    }
-    .hero-box .tag {
-      display: inline-block; background: rgba(255,255,255,0.16); padding: 4px 10px;
-      border-radius: 999px; font-size: 12px; margin-bottom: 10px;
-    }
-    .panel {
-      display: none; background: var(--card); border: 1px solid var(--border);
-      border-radius: 18px; padding: 16px; margin-bottom: 14px;
-    }
+    .panel { display: none; }
     .panel.active { display: block; }
-    .panel h2 { font-size: 16px; margin-bottom: 10px; color: var(--primary); }
+    h2 { font-size: 16px; color: var(--primary); margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; font-weight: 700; }
+    input, select, textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; font-size: 14px; background: #fff; color: var(--ink);
+    }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .btn {
       border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px;
       font-weight: 700; cursor: pointer; background: var(--primary); color: #fff;
     }
     .btn.secondary { background: var(--soft-pink); color: var(--ink); }
-    .preview-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 10px; display: none; }
+    .btn.small { padding: 7px 11px; font-size: 12px; }
+    .chat-box {
+      height: 290px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px; background: #fffafb; margin-top: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .msg { max-width: 84%; padding: 9px 12px; border-radius: 14px; font-size: 13px; line-height: 1.5; }
+    .msg.me { align-self: flex-start; background: var(--primary); color: #fff; }
+    .msg.other { align-self: flex-end; background: var(--soft-pink); color: var(--ink); }
+    .msg img { max-width: 100%; border-radius: 10px; margin-top: 6px; display: block; }
+    .msg-meta { font-size: 10px; opacity: 0.75; margin-top: 4px; }
+    .call-frame {
+      width: 100%; height: 340px; border: 1px solid var(--border);
+      border-radius: 14px; margin-top: 10px; display: none; background: #111;
+    }
+    .booking-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      margin-top: 8px; background: #fffafb; font-size: 13px;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: var(--soft-pink); color: var(--primary);
+    }
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
       border-top: 1px solid var(--border); display: flex; justify-content: space-around;
-      padding: 10px 6px; z-index: 20;
+      padding: 10px 6px; z-index: 30;
     }
     .nav-btn { background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
     .nav-btn.active { color: var(--primary); }
+    .notice { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
   </style>
 </head>
 <body>
   <div class="status-bar">
-    <div><span class="dot"></span>متصل مباشرة بقاعدة بيانات Cloud Firestore (remon-therapy)</div>
-    <span id="sessionCode">جاهز</span>
+    <div><span id="dbDot" class="dot"></span><span id="dbStatus">جاري الاتصال بـ Firestore...</span></div>
+    <div class="row" style="margin:0;">
+      <button class="btn secondary small" onclick="quickHide()">إخفاء سريع</button>
+      <span id="activeRoomBadge" class="badge">بدون غرفة</span>
+    </div>
   </div>
 
   <div class="container">
-    <div class="header-card">
+    <div class="card header-card">
       <h1>مساحة أمان - أ. ريمون وحيد</h1>
       <p>للاستشارات النفسية والعلاج الجماعي الموثوق</p>
     </div>
@@ -82,73 +105,383 @@
     <div class="grid-2">
       <button class="tile primary" onclick="openPanel('booking')">حجز جلسة فردية</button>
       <button class="tile" onclick="openPanel('room')">غرفة جلستي الخاصة</button>
-      <button class="tile" onclick="openPanel('group')">مساحة الدعم الجماعي</button>
+      <button class="tile" onclick="openPanel('group')">جروب الثيرابي</button>
       <button class="tile" onclick="openPanel('admin')">لوحة تحكم الأخصائي</button>
     </div>
 
-    <div class="hero-box">
-      <div class="tag">رعاية نفسية متخصصة في بيئة آمنة</div>
-      <h2 style="font-size: 20px; margin-bottom: 8px;">ابدأ رحلة التعافي بالطريقة التي تريحك</h2>
-      <p style="font-size: 14px; opacity: 0.95;">
-        احجز جلستك الفردية مع أ. ريمون وحيد بالاسم الحقيقي أو بهوية مجهولة تماماً. فور تأكيد الطلب ستستلم كود متابعة سري يفتح لك غرفة محادثة خاصة ومباشرة.
-      </p>
-    </div>
+    <!-- 1. حجز المواعيد -->
+    <section id="panel-booking" class="card panel active">
+      <h2>حجز موعد جديد</h2>
+      <label>الاسم (أو اكتب "مجهول")</label>
+      <input id="bookName" placeholder="مثال: مجهول أو الاسم الأول" />
 
-    <section id="panel-booking" class="panel active">
-      <h2>حجز جلسة ومرفقات الجلسة</h2>
-      <p style="font-size:13px; color:var(--muted);">ارفع صورة أو ملاحظة للجلسة، أو ابدأ مكالمة صوت/فيديو مباشرة.</p>
+      <label>نوع الجلسة</label>
+      <select id="bookType">
+        <option value="نصية + صوت">جلسة نصية ومكالمة صوتية</option>
+        <option value="فيديو">جلسة فيديو</option>
+        <option value="متابعة">متابعة سريعة</option>
+      </select>
+
+      <label>التاريخ والوقت المقترح</label>
+      <input id="bookSlot" type="datetime-local" />
+
+      <label>ملاحظة مختصرة (اختياري)</label>
+      <textarea id="bookNote" rows="2" placeholder="ما الذي تحب أن نبدأ به؟"></textarea>
+
       <div class="row">
-        <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="previewPhoto(event)" />
-        <button class="btn secondary" onclick="document.getElementById('photoInput').click()">رفع صورة</button>
-        <button class="btn" onclick="startCall('صوتية')">مكالمة صوتية</button>
-        <button class="btn secondary" onclick="startCall('فيديو')">مكالمة فيديو</button>
+        <button class="btn" onclick="createBooking()">تأكيد الحجز وتوليد كود الغرفة</button>
       </div>
-      <img id="photoPreview" class="preview-img" alt="معاينة الصورة" />
-      <p id="callStatus" style="margin-top:10px; font-size:13px; color:var(--primary);"></p>
+      <div id="bookingResult" class="notice"></div>
+
+      <hr style="margin:14px 0; border:none; border-top:1px solid var(--border);" />
+      <h2>تمرين تهدئة سريع قبل الجلسة</h2>
+      <p class="notice">خذ شهيقاً 4 ثوانٍ، احبسه 4 ثوانٍ، ثم زفير 6 ثوانٍ.</p>
+      <div class="row">
+        <button class="btn secondary small" onclick="startBreath()">ابدأ عدّاد 30 ثانية</button>
+        <span id="breathTimer" class="badge" style="align-self:center;">جاهز</span>
+      </div>
     </section>
 
-    <section id="panel-room" class="panel">
-      <h2>غرفة جلستي الخاصة</h2>
-      <p style="font-size:13px; color:var(--muted);">أدخل كود الجلسة السري لمتابعة رسائلك والملفات المرفوعة.</p>
+    <!-- 2. غرفة الجلسة (شات + صور + مكالمات) -->
+    <section id="panel-room" class="card panel">
+      <h2>غرفة الجلسة الخاصة</h2>
+      <div class="row" style="margin-top:0;">
+        <input id="roomCodeInput" placeholder="أدخل كود الغرفة (مثال: AMAN-1234)" style="flex:1;" />
+        <button class="btn" onclick="joinRoom()">دخول</button>
+      </div>
+
+      <div class="row">
+        <button class="btn secondary small" onclick="startCall(false)">مكالمة صوتية</button>
+        <button class="btn secondary small" onclick="startCall(true)">مكالمة فيديو</button>
+        <button class="btn secondary small" onclick="copyCallLink()">نسخ رابط المكالمة</button>
+        <button class="btn secondary small" onclick="closeCall()">إنهاء المكالمة</button>
+      </div>
+
+      <iframe id="callFrame" class="call-frame" allow="camera; microphone; fullscreen; display-capture"></iframe>
+
+      <div id="chatBox" class="chat-box">
+        <div class="notice" style="text-align:center;">ادخل بكود الغرفة لبدء المحادثة ومشاركة الصور.</div>
+      </div>
+
+      <div class="row">
+        <input id="chatText" placeholder="اكتب رسالتك هنا..." style="flex:1;" onkeydown="if(event.key==='Enter') sendMessage()" />
+        <input id="chatImgInput" type="file" accept="image/*" style="display:none;" onchange="handleChatImage(event)" />
+        <button class="btn secondary" onclick="document.getElementById('chatImgInput').click()">صورة</button>
+        <button class="btn" onclick="sendMessage()">إرسال</button>
+      </div>
+      <div id="uploadStatus" class="notice"></div>
     </section>
 
-    <section id="panel-group" class="panel">
-      <h2>مساحة الدعم الجماعي</h2>
-      <p style="font-size:13px; color:var(--muted);">جلسات جماعية مجانية بإشراف متخصص في بيئة آمنة.</p>
+    <!-- 3. جروب الثيرابي -->
+    <section id="panel-group" class="card panel">
+      <h2>جروب الثيرابي (مساحة الدعم الجماعي)</h2>
+      <p class="notice">جلسات جماعية بإشراف متخصص. التزم بالاحترام والسرية وعدم مشاركة بيانات الآخرين.</p>
+
+      <div class="booking-item">
+        <strong>الجلسة القادمة:</strong> إدارة القلق والضغط اليومي<br />
+        <span class="notice">الرابط المباشر يفتح غرفة جماعية صوت/فيديو</span>
+        <div class="row">
+          <button class="btn small" onclick="openGroupCall()">انضمام لغرفة الجروب</button>
+        </div>
+      </div>
+
+      <label>أرسل سؤالاً أو مشاركة مجهولة للأخصائي</label>
+      <textarea id="groupQuestion" rows="2" placeholder="اكتب ما يشغل بالك ليُناقش في الجروب..."></textarea>
+      <div class="row">
+        <button class="btn secondary" onclick="sendGroupQuestion()">إرسال للجروب</button>
+      </div>
+      <div id="groupFeed" style="margin-top:10px;"></div>
     </section>
 
-    <section id="panel-admin" class="panel">
+    <!-- 4. لوحة تحكم الأخصائي -->
+    <section id="panel-admin" class="card panel">
       <h2>لوحة تحكم الأخصائي</h2>
-      <p style="font-size:13px; color:var(--muted);">مراجعة الحجوزات الواردة، المرفقات، وجدولة الجلسات.</p>
+      <div class="row" style="margin-top:0;">
+        <input id="adminPin" type="password" placeholder="رمز الدخول (PIN)" style="flex:1;" />
+        <button class="btn" onclick="loadBookings()">عرض الحجوزات</button>
+      </div>
+      <div id="adminList"></div>
     </section>
   </div>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" onclick="openPanel('booking', this)">الرئيسية</button>
-    <button class="nav-btn" onclick="openPanel('room', this)">غرفتي</button>
-    <button class="nav-btn" onclick="openPanel('group', this)">الجماعي</button>
+    <button class="nav-btn active" onclick="openPanel('booking', this)">الحجز</button>
+    <button class="nav-btn" onclick="openPanel('room', this)">الغرفة</button>
+    <button class="nav-btn" onclick="openPanel('group', this)">الجروب</button>
     <button class="nav-btn" onclick="openPanel('admin', this)">الأخصائي</button>
   </nav>
 
-  <script>
-    function openPanel(name, el) {
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      const target = document.getElementById('panel-' + name);
-      if (target) target.classList.add('active');
-      if (el) {
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
-      }
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, query, where, orderBy,
+      onSnapshot, getDocs, updateDoc, doc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // 1) ضع إعدادات مشروعك الحقيقية من Firebase Console
+    const firebaseConfig = {
+      apiKey: "PUT_YOUR_API_KEY",
+      authDomain: "remon-therapy.firebaseapp.com",
+      projectId: "remon-therapy",
+      storageBucket: "remon-therapy.appspot.com",
+      messagingSenderId: "PUT_SENDER_ID",
+      appId: "PUT_APP_ID"
+    };
+
+    // 2) اختياري: Cloudinary لرفع الصور في الشات مجاناً وسريعاً
+    const CLOUDINARY_CLOUD_NAME = ""; // مثال: "dxxxxx"
+    const CLOUDINARY_UPLOAD_PRESET = ""; // مثال: "msaha_aman_unsigned"
+
+    // 3) رمز دخول الأخصائي المبدئي (غيّره لاحقاً)
+    const ADMIN_PIN = "2711";
+
+    let db = null;
+    let currentRoom = "";
+    let unsubChat = null;
+    let pendingImageDataUrl = "";
+    let pendingImageFile = null;
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      document.getElementById("dbDot").classList.add("live");
+      document.getElementById("dbStatus").textContent = "متصل بـ Cloud Firestore";
+    } catch (e) {
+      document.getElementById("dbStatus").textContent = "وضع محلي (أضف مفاتيح Firebase)";
     }
-    function previewPhoto(e) {
+
+    // إتاحة الدوال للأزرار
+    window.openPanel = (name, el) => {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("panel-" + name)?.classList.add("active");
+      if (el) {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        el.classList.add("active");
+      }
+      if (name === "group") loadGroupQuestions();
+    };
+
+    window.quickHide = () => {
+      document.body.style.opacity = document.body.style.opacity === "0.05" ? "1" : "0.05";
+    };
+
+    window.startBreath = () => {
+      let s = 30;
+      const el = document.getElementById("breathTimer");
+      el.textContent = s + " ث";
+      const t = setInterval(() => {
+        s--;
+        el.textContent = s > 0 ? s + " ث" : "ممتاز";
+        if (s <= 0) clearInterval(t);
+      }, 1000);
+    };
+
+    window.createBooking = async () => {
+      const name = (document.getElementById("bookName").value || "مجهول").trim();
+      const type = document.getElementById("bookType").value;
+      const slot = document.getElementById("bookSlot").value;
+      const note = document.getElementById("bookNote").value.trim();
+      const code = "AMAN-" + Math.floor(1000 + Math.random() * 9000);
+
+      const payload = {
+        code, name, type, slot, note,
+        status: "pending",
+        createdAt: serverTimestamp()
+      };
+
+      if (db) {
+        await addDoc(collection(db, "bookings"), payload);
+      }
+      document.getElementById("bookingResult").innerHTML =
+        `تم تسجيل الحجز. كود غرفتك السري: <strong class="badge">${code}</strong> — ` +
+        `<button class="btn secondary small" onclick="openRoomWithCode('${code}')">ادخل الغرفة الآن</button>`;
+    };
+
+    window.openRoomWithCode = (code) => {
+      document.getElementById("roomCodeInput").value = code;
+      openPanel("room", document.querySelectorAll(".nav-btn")[1]);
+      window.joinRoom();
+    };
+
+    window.joinRoom = () => {
+      const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
+      if (!code) return alert("اكتب كود الغرفة أولاً");
+      currentRoom = code;
+      document.getElementById("activeRoomBadge").textContent = "غرفة " + code;
+
+      const box = document.getElementById("chatBox");
+      box.innerHTML = "";
+
+      if (unsubChat) unsubChat();
+      if (!db) {
+        box.innerHTML = `<div class="notice">أضف مفاتيح Firebase لمزامنة رسائل الغرفة ${code}.</div>`;
+        return;
+      }
+
+      const q = query(
+        collection(db, "messages"),
+        where("roomCode", "==", code),
+        orderBy("createdAt", "asc")
+      );
+
+      unsubChat = onSnapshot(q, (snap) => {
+        box.innerHTML = "";
+        snap.forEach((d) => {
+          const m = d.data();
+          const div = document.createElement("div");
+          div.className = "msg " + (m.sender === "client" ? "me" : "other");
+          div.innerHTML =
+            (m.text ? `<div>${escapeHtml(m.text)}</div>` : "") +
+            (m.imageUrl ? `<img src="${m.imageUrl}" alt="مرفق" />` : "") +
+            `<div class="msg-meta">${m.sender === "specialist" ? "أ. ريمون" : "العميل"}</div>`;
+          box.appendChild(div);
+        });
+        box.scrollTop = box.scrollHeight;
+      });
+    };
+
+    window.handleChatImage = (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const img = document.getElementById('photoPreview');
-      img.src = URL.createObjectURL(file);
-      img.style.display = 'block';
+      pendingImageFile = file;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingImageDataUrl = reader.result;
+        document.getElementById("uploadStatus").textContent = "تم اختيار صورة: " + file.name;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    async function uploadImageIfNeeded() {
+      if (!pendingImageFile) return "";
+      if (CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET) {
+        const fd = new FormData();
+        fd.append("file", pendingImageFile);
+        fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+          method: "POST", body: fd
+        });
+        const data = await res.json();
+        return data.secure_url || "";
+      }
+      // بديل سريع للصور الصغيرة جداً فقط (يُفضّل Cloudinary للإنتاج)
+      return pendingImageDataUrl || "";
     }
-    function startCall(type) {
-      document.getElementById('callStatus').textContent = 'جاري تجهيز غرفة ' + type + ' آمنة... (اربط WebRTC أو Daily/Jitsi هنا)';
+
+    window.sendMessage = async () => {
+      if (!currentRoom) return alert("ادخل غرفة بكود أولاً");
+      const input = document.getElementById("chatText");
+      const text = input.value.trim();
+      if (!text && !pendingImageFile) return;
+
+      document.getElementById("uploadStatus").textContent = "جاري الإرسال...";
+      const imageUrl = await uploadImageIfNeeded();
+
+      if (db) {
+        await addDoc(collection(db, "messages"), {
+          roomCode: currentRoom,
+          sender: "client",
+          text,
+          imageUrl,
+          createdAt: serverTimestamp()
+        });
+      }
+      input.value = "";
+      pendingImageFile = null;
+      pendingImageDataUrl = "";
+      document.getElementById("chatImgInput").value = "";
+      document.getElementById("uploadStatus").textContent = "";
+    };
+
+    function getCallUrl(isVideo, customRoom) {
+      const slug = (customRoom || ("MsahaAman-" + (currentRoom || "Lobby"))).replace(/[^a-zA-Z0-9-]/g, "");
+      const config = isVideo ? "" : "#config.startWithVideoMuted=true";
+      return `https://meet.jit.si/${slug}${config}`;
+    }
+
+    window.startCall = (isVideo) => {
+      if (!currentRoom) return alert("ادخل غرفة بكود أولاً");
+      const frame = document.getElementById("callFrame");
+      frame.src = getCallUrl(isVideo);
+      frame.style.display = "block";
+    };
+
+    window.closeCall = () => {
+      const frame = document.getElementById("callFrame");
+      frame.src = "";
+      frame.style.display = "none";
+    };
+
+    window.copyCallLink = async () => {
+      const url = getCallUrl(false);
+      await navigator.clipboard?.writeText(url);
+      alert("تم نسخ رابط المكالمة:\n" + url);
+    };
+
+    window.openGroupCall = () => {
+      openPanel("room", document.querySelectorAll(".nav-btn")[1]);
+      const frame = document.getElementById("callFrame");
+      frame.src = getCallUrl(false, "MsahaAman-GroupTherapy");
+      frame.style.display = "block";
+    };
+
+    window.sendGroupQuestion = async () => {
+      const qText = document.getElementById("groupQuestion").value.trim();
+      if (!qText) return;
+      if (db) {
+        await addDoc(collection(db, "group_questions"), {
+          text: qText,
+          createdAt: serverTimestamp()
+        });
+      }
+      document.getElementById("groupQuestion").value = "";
+      loadGroupQuestions();
+    };
+
+    async function loadGroupQuestions() {
+      const feed = document.getElementById("groupFeed");
+      if (!db) return;
+      const snap = await getDocs(collection(db, "group_questions"));
+      feed.innerHTML = "";
+      snap.forEach((d) => {
+        const div = document.createElement("div");
+        div.className = "booking-item";
+        div.innerHTML = `<span class="badge">مجهول</span> <div style="margin-top:6px;">${escapeHtml(d.data().text || "")}</div>`;
+        feed.appendChild(div);
+      });
+    }
+
+    window.loadBookings = async () => {
+      const pin = document.getElementById("adminPin").value.trim();
+      if (pin !== ADMIN_PIN) return alert("رمز الدخول غير صحيح");
+      const list = document.getElementById("adminList");
+      if (!db) return;
+      const snap = await getDocs(collection(db, "bookings"));
+      list.innerHTML = "";
+      snap.forEach((d) => {
+        const b = d.data();
+        const div = document.createElement("div");
+        div.className = "booking-item";
+        div.innerHTML = `
+          <strong>${escapeHtml(b.name || "مجهول")}</strong> — <span class="badge">${b.code}</span><br/>
+          <span class="notice">${escapeHtml(b.type || "")} | ${escapeHtml(b.slot || "")} | الحالة: ${b.status || "pending"}</span>
+          <div class="row">
+            <button class="btn small" onclick="openRoomWithCode('${b.code}')">فتح الغرفة</button>
+            <button class="btn secondary small" onclick="confirmBooking('${d.id}')">تأكيد</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    };
+
+    window.confirmBooking = async (id) => {
+      if (!db) return;
+      await updateDoc(doc(db, "bookings", id), { status: "confirmed" });
+      window.loadBookings();
+    };
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
   </script>
 </body>
