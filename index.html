@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1b4d3e" />
+  <link rel="manifest" href="manifest.json" />
   <title>مساحة أمان - D.R Remon Wahid</title>
   <style>
     :root {
@@ -422,9 +424,7 @@
 
     window.startCall = (isVideo) => {
       if (!currentRoom) return alert("ادخل غرفة بكود أولاً");
-      const frame = document.getElementById("callFrame");
-      frame.src = getCallUrl(isVideo);
-      frame.style.display = "block";
+      window.open(getCallUrl(isVideo), "_blank", "noopener,noreferrer");
     };
 
     window.closeCall = () => {
@@ -444,10 +444,7 @@
     };
 
     window.openGroupCall = () => {
-      const frame = document.getElementById("callFrame");
-      openPanel("room");
-      frame.src = getCallUrl(true, "MsahaAman-GroupTherapy");
-      frame.style.display = "block";
+      window.open(getCallUrl(true, "MsahaAman-GroupTherapy"), "_blank", "noopener,noreferrer");
     };
 
     window.sendGroupQuestion = async () => {
