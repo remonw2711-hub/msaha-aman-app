@@ -270,8 +270,25 @@
     <!-- 4. لوحة تحكم الأخصائي -->
     <section id="panel-admin" class="card panel">
       <h2>لوحة تحكم الأخصائي</h2>
+
+      <div class="payment-box" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong>دخول Firebase الآمن (لحماية case_notes)</strong>
+          <span id="authStateBadge" class="badge">غير مسجل دخول</span>
+        </div>
+        <label>البريد الإلكتروني للأخصائي</label>
+        <input id="adminEmail" type="email" placeholder="remon.rw.05@gmail.com" autocomplete="username" />
+        <label>كلمة المرور</label>
+        <input id="adminPassword" type="password" placeholder="كلمة مرور حساب Firebase" autocomplete="current-password" />
+        <div class="row">
+          <button class="btn small" onclick="loginSpecialistAuth()">تسجيل دخول Firebase</button>
+          <button class="btn secondary small" onclick="logoutSpecialistAuth()">تسجيل خروج</button>
+        </div>
+        <div id="authStatusMsg" class="notice"></div>
+      </div>
+
       <div class="row" style="margin-top:0;">
-        <input id="adminPin" type="password" placeholder="رمز الدخول (PIN)" style="flex:1;" />
+        <input id="adminPin" type="password" placeholder="رمز الدخول (PIN) - اختياري" style="flex:1;" />
         <button class="btn" onclick="loadBookings()">عرض الحجوزات</button>
       </div>
       <div id="adminList"></div>
@@ -287,6 +304,9 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       getFirestore, collection, addDoc, query, where,
       onSnapshot, getDocs, updateDoc, doc, setDoc, getDoc, serverTimestamp, limit
@@ -316,6 +336,8 @@
     const ADMIN_PIN = "remonwaheed28";
 
     let db = null;
+    let auth = null;
+    let currentUser = null;
     let currentRoom = "";
     let unsubChat = null;
     let pendingImageDataUrl = "";
@@ -444,12 +466,61 @@
     updatePaymentDetails();
     renderTimerDisplay();
 
+    function syncAuthUi(user) {
+      currentUser = user;
+      const badge = document.getElementById("authStateBadge");
+      const msg = document.getElementById("authStatusMsg");
+      if (user) {
+        isSpecialistMode = true;
+        badge.textContent = "مسجل: " + (user.email || "أخصائي");
+        msg.textContent = "تم تفعيل صلاحية قراءة وحفظ ملاحظات الحالات (case_notes).";
+      } else {
+        badge.textContent = "غير مسجل دخول";
+        msg.textContent = "سجّل دخولك بحساب Firebase لفتح وحفظ ملاحظات الحالات (case_notes).";
+      }
+    }
+
+    window.loginSpecialistAuth = async () => {
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const msg = document.getElementById("authStatusMsg");
+      if (!auth) return (msg.textContent = "Firebase Auth غير مهيأ.");
+      if (!email || !password) return (msg.textContent = "أدخل البريد الإلكتروني وكلمة المرور.");
+      msg.textContent = "جاري تسجيل الدخول...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        document.getElementById("adminPassword").value = "";
+        msg.textContent = "تم تسجيل الدخول بنجاح.";
+        await window.loadBookings(true);
+      } catch (e) {
+        console.error(e);
+        msg.textContent = "فشل تسجيل الدخول: " + (e.code || e.message || e);
+      }
+    };
+
+    window.logoutSpecialistAuth = async () => {
+      const msg = document.getElementById("authStatusMsg");
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        isSpecialistMode = false;
+        msg.textContent = "تم تسجيل الخروج من Firebase.";
+      } catch (e) {
+        console.error(e);
+        msg.textContent = "تعذر تسجيل الخروج: " + (e.message || e);
+      }
+    };
+
     async function initFirebase() {
       const dot = document.getElementById("dbDot");
       const status = document.getElementById("dbStatus");
       try {
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
+        auth = getAuth(app);
+        onAuthStateChanged(auth, (user) => {
+          syncAuthUi(user);
+        });
         await getDocs(query(collection(db, "bookings"), limit(1)));
         dot.classList.add("live");
         status.textContent = "متصل بـ Cloud Firestore";
@@ -704,10 +775,16 @@
       }
     }
 
-    window.loadBookings = async () => {
+    window.loadBookings = async (skipPinCheck = false) => {
       const pin = document.getElementById("adminPin").value.trim();
-      if (pin !== ADMIN_PIN) return alert("رمز الدخول غير صحيح");
-      isSpecialistMode = true;
+      const hasAuthSession = Boolean(auth && auth.currentUser);
+
+      if (!skipPinCheck && !hasAuthSession && pin !== ADMIN_PIN) {
+        return alert("سجّل دخول Firebase بالبريد وكلمة المرور أو أدخل رمز الدخول الصحيح");
+      }
+      if (hasAuthSession || pin === ADMIN_PIN) {
+        isSpecialistMode = true;
+      }
 
       const list = document.getElementById("adminList");
       if (!db) return (list.textContent = "لا يوجد اتصال بقاعدة البيانات");
@@ -720,15 +797,26 @@
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         const notesMap = {};
-        for (const b of items) {
-          if (!b.code) continue;
-          try {
-            const noteSnap = await getDoc(doc(db, "case_notes", b.code));
-            if (noteSnap.exists()) notesMap[b.code] = noteSnap.data().note || "";
-          } catch {}
+        let notesDenied = false;
+        if (auth?.currentUser) {
+          for (const b of items) {
+            if (!b.code) continue;
+            try {
+              const noteSnap = await getDoc(doc(db, "case_notes", b.code));
+              if (noteSnap.exists()) notesMap[b.code] = noteSnap.data().note || "";
+            } catch (err) {
+              if (err?.code === "permission-denied") notesDenied = true;
+            }
+          }
+        } else {
+          notesDenied = true;
         }
 
-        list.innerHTML = items.map(b => {
+        const notesBanner = notesDenied
+          ? `<div class="notice">تنبيه: ملاحظات الحالات (case_notes) محمية بـ Firebase Auth — سجّل دخولك بالإيميل والباسورد بالأعلى لقراءتها وحفظها.</div>`
+          : "";
+
+        list.innerHTML = notesBanner + (items.map(b => {
           const idLabel = b.identityType === "anonymous" ? "هوية مجهولة" : "هوية حقيقية";
           const codeId = escapeHtml(b.code || "");
           const noteVal = escapeHtml(notesMap[b.code] || "");
@@ -760,7 +848,7 @@
               <div id="note-status-${codeId}" class="notice"></div>
             </div>
           `;
-        }).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`;
+        }).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`);
       } catch (e) {
         console.error(e);
         list.innerHTML = `<div class="notice">تعذر تحميل الحجوزات: ${escapeHtml(e.message || e)}</div>`;
@@ -768,14 +856,21 @@
     };
 
     window.saveCaseNote = async (roomCode) => {
-      if (!db || !isSpecialistMode || !roomCode) return;
+      if (!db || !roomCode) return;
       const ta = document.getElementById("note-" + roomCode);
       const statusEl = document.getElementById("note-status-" + roomCode);
       if (!ta) return;
+
+      if (!auth?.currentUser) {
+        if (statusEl) statusEl.textContent = "يجب تسجيل دخول Firebase أولاً لحفظ الملاحظة.";
+        return;
+      }
+
       try {
         await setDoc(doc(db, "case_notes", roomCode), {
           roomCode,
           note: ta.value,
+          updatedBy: auth.currentUser.email || "",
           updatedAt: serverTimestamp()
         }, { merge: true });
         if (statusEl) statusEl.textContent = "تم حفظ الملاحظة الخاصة بالحالة.";
@@ -791,7 +886,7 @@
       if (paymentStatus) updatePayload.paymentStatus = paymentStatus;
       try {
         await updateDoc(doc(db, "bookings", id), updatePayload);
-        await loadBookings();
+        await loadBookings(true);
       } catch (e) {
         console.error(e);
       }
