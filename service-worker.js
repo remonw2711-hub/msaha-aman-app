@@ -1,4 +1,4 @@
-const CACHE_NAME = 'msaha-aman-v3';
+const CACHE_NAME = 'msaha-aman-v4';
 const ASSETS = [
   './',
   './index.html',
