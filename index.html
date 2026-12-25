@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b4d3e" />
-  <link rel="manifest" href="manifest.json" />
-  <title>مساحة أمان - D.R Remon Wahid</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./1798228065068.jpg" />
+  <title>مساحة أمان - Psychologist Remon Wahid</title>
   <style>
     :root {
       --bg: #fdf6f8;
@@ -100,7 +103,7 @@
 
   <div class="container">
     <div class="card header-card">
-      <h1>مساحة أمان - D.R Remon Wahid</h1>
+      <h1>مساحة أمان - Psychologist Remon Wahid</h1>
       <p>للاستشارات النفسية والعلاج الجماعي الموثوق</p>
     </div>
 
@@ -220,7 +223,7 @@
       onSnapshot, getDocs, updateDoc, doc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const SPECIALIST_NAME = "D.R Remon Wahid";
+    const SPECIALIST_NAME = "Psychologist Remon Wahid";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAseWCKpeFbCf4c1fBJVPjNTuHwrTjRmUU",
@@ -472,57 +475,4 @@
       try {
         const snap = await getDocs(collection(db, "group_questions"));
         const items = [];
-        snap.forEach(d => items.push(d.data()));
-        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-        feed.innerHTML = items.map(it =>
-          `<div class="booking-item">${escapeHtml(it.text)}</div>`
-        ).join("");
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    window.loadBookings = async () => {
-      const pin = document.getElementById("adminPin").value.trim();
-      if (pin !== ADMIN_PIN) return alert("رمز الدخول غير صحيح");
-      isSpecialistMode = true;
-
-      const list = document.getElementById("adminList");
-      if (!db) return (list.textContent = "لا يوجد اتصال بقاعدة البيانات");
-
-      list.innerHTML = `<div class="notice">جاري التحميل...</div>`;
-      try {
-        const snap = await getDocs(collection(db, "bookings"));
-        const items = [];
-        snap.forEach(d => items.push({ id: d.id, ...d.data() }));
-        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-
-        list.innerHTML = items.map(b => `
-          <div class="booking-item">
-            <div><strong>${escapeHtml(b.name || "مجهول")}</strong> — <span class="badge">${escapeHtml(b.code || "")}</span></div>
-            <div class="notice">${escapeHtml(b.type || "")} | ${escapeHtml(b.slot || "بدون موعد")} | الحالة: ${escapeHtml(b.status || "pending")}</div>
-            ${b.note ? `<div class="notice">ملاحظة: ${escapeHtml(b.note)}</div>` : ""}
-            <div class="row">
-              <button class="btn small" onclick="openRoomWithCode('${escapeHtml(b.code || "")}')">دخول الغرفة</button>
-              <button class="btn secondary small" onclick="markBookedDone('${escapeHtml(b.id)}')">تأكيد/إنهاء</button>
-            </div>
-          </div>
-        `).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`;
-      } catch (e) {
-        console.error(e);
-        list.innerHTML = `<div class="notice">تعذر تحميل الحجوزات: ${escapeHtml(e.message || e)}</div>`;
-      }
-    };
-
-    window.markBookedDone = async (id) => {
-      if (!db || !id) return;
-      try {
-        await updateDoc(doc(db, "bookings", id), { status: "confirmed" });
-        await loadBookings();
-      } catch (e) {
-        console.error(e);
-      }
-    };
-  </script>
-</body>
-</html>
+        snap.forEach(d
