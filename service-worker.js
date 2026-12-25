@@ -1,9 +1,9 @@
-const CACHE_NAME = 'msaha-aman-v1';
+const CACHE_NAME = 'msaha-aman-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.jpg'
+  './1798228065068.jpg'
 ];
 
 self.addEventListener('install', (event) => {
