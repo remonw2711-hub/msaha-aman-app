@@ -53,13 +53,30 @@
       width: 100%; border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; font-size: 14px; background: #fff; color: var(--ink);
     }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
     .btn {
       border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px;
       font-weight: 700; cursor: pointer; background: var(--primary); color: #fff;
     }
     .btn.secondary { background: var(--soft-pink); color: var(--ink); }
     .btn.small { padding: 7px 11px; font-size: 12px; }
+    .choice-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .choice-btn {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      background: #fffafb; color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .choice-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .payment-box {
+      border: 1px dashed var(--border); border-radius: 14px; padding: 12px;
+      background: #fffafb; margin-top: 8px; font-size: 12px; line-height: 1.7;
+    }
+    .timer-box {
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      background: #fffafb; margin-top: 10px; font-size: 12px; line-height: 1.7;
+    }
+    .timer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .timer-stat { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .timer-stat strong { display: block; color: var(--primary); font-size: 14px; }
     .chat-box {
       height: 290px; overflow-y: auto; border: 1px solid var(--border);
       border-radius: 14px; padding: 10px; background: #fffafb; margin-top: 10px;
@@ -76,7 +93,7 @@
     }
     .booking-item {
       border: 1px solid var(--border); border-radius: 14px; padding: 12px;
-      margin-top: 8px; background: #fffafb; font-size: 13px;
+      margin-top: 10px; background: #fffafb; font-size: 13px;
     }
     .badge {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
@@ -117,8 +134,19 @@
     <!-- 1. حجز المواعيد -->
     <section id="panel-booking" class="card panel active">
       <h2>حجز موعد جديد</h2>
-      <label>الاسم (أو اكتب "مجهول")</label>
-      <input id="bookName" placeholder="مثال: مجهول أو الاسم الأول" />
+
+      <label>طريقة التسجيل والهوية</label>
+      <div class="choice-group">
+        <button type="button" id="idRealBtn" class="choice-btn active" onclick="setIdentityMode('verified')">هوية حقيقية</button>
+        <button type="button" id="idAnonBtn" class="choice-btn" onclick="setIdentityMode('anonymous')">حجز مجهول</button>
+      </div>
+
+      <label id="nameLabel">الاسم</label>
+      <input id="bookName" placeholder="مثال: الاسم الأول أو الكنية" />
+
+      <label>رقم الهاتف للتواصل (اختياري)</label>
+      <input id="bookPhone" type="tel" placeholder="مثال: 01xxxxxxxxx" />
+      <div class="notice">اختياري للتأكيد أو الطوارئ فقط؛ لو اخترت «مجهول» يفضّل تركه فارغاً للحفاظ على السرية الكاملة.</div>
 
       <label>نوع الجلسة</label>
       <select id="bookType">
@@ -127,8 +155,27 @@
         <option value="متابعة">متابعة سريعة</option>
       </select>
 
+      <label>مدة الجلسة المقترحة</label>
+      <select id="bookDuration">
+        <option value="60">60 دقيقة</option>
+        <option value="90">90 دقيقة</option>
+      </select>
+
       <label>التاريخ والوقت المقترح</label>
       <input id="bookSlot" type="datetime-local" />
+
+      <label>طريقة الدفع</label>
+      <select id="bookPaymentMethod" onchange="updatePaymentDetails()">
+        <option value="InstaPay">إنستا باي (InstaPay)</option>
+        <option value="محفظة إلكترونية">محفظة إلكترونية (فودافون كاش / إلخ)</option>
+        <option value="تحويل بنكي">تحويل بنكي</option>
+        <option value="تنسيق لاحق">الدفع بعد التقييم / تنسيق خاص</option>
+      </select>
+
+      <div id="paymentDetailsBox" class="payment-box"></div>
+
+      <label>مرجع التحويل أو آخر 4 أرقام (اختياري)</label>
+      <input id="bookPaymentRef" placeholder="مثال: آخر 4 أرقام للتحويل أو اسم المرسل" />
 
       <label>ملاحظة مختصرة (اختياري)</label>
       <textarea id="bookNote" rows="2" placeholder="ما الذي تحب أن نبدأ به؟"></textarea>
@@ -140,19 +187,41 @@
 
       <hr style="margin:14px 0; border:none; border-top:1px solid var(--border);" />
       <h2>تمرين تهدئة سريع قبل الجلسة</h2>
-      <p class="notice">خذ شهيقاً 4 ثوانٍ، احبسه 4 ثوانٍ، ثم زفير 6 ثوانٍ.</p>
+      <p class="notice">خذ شهيقاً 4 ثوانٍ، احبسه 4 ثوانٍ، ثم زفير 6 ثوانٍ. يُفضّل الدخول قبل الموعد بـ 5 دقائق.</p>
       <div class="row">
         <button class="btn secondary small" onclick="startBreath()">ابدأ عدّاد 30 ثانية</button>
         <span id="breathTimer" class="badge" style="align-self:center;">جاهز</span>
       </div>
     </section>
 
-    <!-- 2. غرفة الجلسة (شات + صور + مكالمات) -->
+    <!-- 2. غرفة الجلسة (شات + صور + مكالمات + تايمر) -->
     <section id="panel-room" class="card panel">
       <h2>غرفة الجلسة الخاصة</h2>
       <div class="row" style="margin-top:0;">
         <input id="roomCodeInput" placeholder="أدخل كود الغرفة (مثال: AMAN-1234)" style="flex:1;" />
         <button class="btn" onclick="joinRoom()">دخول</button>
+      </div>
+
+      <div class="timer-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong>مؤقت الجلسة</strong>
+          <select id="sessionDurationSelect" style="width:auto; padding:6px 10px; font-size:12px;">
+            <option value="60">60 دقيقة</option>
+            <option value="90">90 دقيقة</option>
+          </select>
+        </div>
+        <div class="timer-grid">
+          <div class="timer-stat"><span class="notice" style="margin:0;">البداية</span><strong id="timerStart">--:--</strong></div>
+          <div class="timer-stat"><span class="notice" style="margin:0;">النهاية المتوقعة</span><strong id="timerEnd">--:--</strong></div>
+          <div class="timer-stat"><span class="notice" style="margin:0;">مضى من الجلسة</span><strong id="timerElapsed">00:00</strong></div>
+          <div class="timer-stat"><span class="notice" style="margin:0;">المتبقي</span><strong id="timerRemaining">60:00</strong></div>
+        </div>
+        <div class="row">
+          <button class="btn small" onclick="startSessionTimer()">بدء الجلسة</button>
+          <button class="btn secondary small" onclick="togglePauseTimer()">إيقاف مؤقت / استئناف</button>
+          <button class="btn secondary small" onclick="resetSessionTimer()">إعادة ضبط</button>
+        </div>
+        <div id="timerAlert" class="notice"></div>
       </div>
 
       <div class="row">
@@ -220,7 +289,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getFirestore, collection, addDoc, query, where,
-      onSnapshot, getDocs, updateDoc, doc, serverTimestamp, limit
+      onSnapshot, getDocs, updateDoc, doc, setDoc, getDoc, serverTimestamp, limit
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const SPECIALIST_NAME = "أخصائي نفسي ريمون وحيد";
@@ -235,6 +304,13 @@
       measurementId: "G-2SR1008TGW"
     };
 
+    const PAYMENT_INFO = {
+      InstaPay: "حساب إنستا باي: يُحدّث من إعدادات العيادة (أو يُرسل بعد التأكيد)",
+      "محفظة إلكترونية": "محفظة إلكترونية (فودافون كاش / إلخ): يُحدّث قبل نشر الجلسات",
+      "تحويل بنكي": "تحويل بنكي: يُرسل IBAN/تفاصيل الحساب للعميل بعد مراجعة الحجز",
+      "تنسيق لاحق": "لا يلزم تحويل الآن؛ سيتم الاتفاق على الدفع بعد التقييم الأولي"
+    };
+
     const CLOUDINARY_CLOUD_NAME = "";
     const CLOUDINARY_UPLOAD_PRESET = "";
     const ADMIN_PIN = "remonwaheed28";
@@ -245,6 +321,14 @@
     let pendingImageDataUrl = "";
     let pendingImageFile = null;
     let isSpecialistMode = false;
+    let identityMode = "verified";
+
+    // Session timer state
+    let timerInterval = null;
+    let timerElapsedSec = 0;
+    let timerDurationSec = 60 * 60;
+    let timerPaused = false;
+    let timerStartDate = null;
 
     function escapeHtml(str) {
       return String(str || "")
@@ -254,6 +338,111 @@
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
     }
+
+    function formatClock(date) {
+      if (!date) return "--:--";
+      return date.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return String(m).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+    }
+
+    function renderTimerDisplay() {
+      const remSec = Math.max(0, timerDurationSec - timerElapsedSec);
+      document.getElementById("timerElapsed").textContent = formatDuration(timerElapsedSec);
+      document.getElementById("timerRemaining").textContent = formatDuration(remSec);
+      document.getElementById("timerStart").textContent = formatClock(timerStartDate);
+      if (timerStartDate) {
+        const endDate = new Date(timerStartDate.getTime() + timerDurationSec * 1000);
+        document.getElementById("timerEnd").textContent = formatClock(endDate);
+      } else {
+        document.getElementById("timerEnd").textContent = "--:--";
+      }
+
+      const alertEl = document.getElementById("timerAlert");
+      if (timerStartDate && remSec <= 300 && remSec > 0) {
+        alertEl.textContent = "تنبيه: متبقي 5 دقائق أو أقل على نهاية وقت الجلسة.";
+      } else if (timerStartDate && remSec === 0) {
+        alertEl.textContent = "انتهى الوقت المحدد للجلسة (يمكنك المتابعة أو إنهاء المكالمة).";
+      } else {
+        alertEl.textContent = "";
+      }
+    }
+
+    window.startSessionTimer = () => {
+      const mins = Number(document.getElementById("sessionDurationSelect").value) || 60;
+      timerDurationSec = mins * 60;
+      if (!timerStartDate) timerStartDate = new Date();
+      timerPaused = false;
+      clearInterval(timerInterval);
+      renderTimerDisplay();
+      timerInterval = setInterval(() => {
+        if (!timerPaused) {
+          timerElapsedSec++;
+          renderTimerDisplay();
+        }
+      }, 1000);
+    };
+
+    window.togglePauseTimer = () => {
+      if (!timerStartDate) return;
+      timerPaused = !timerPaused;
+      document.getElementById("timerAlert").textContent = timerPaused ? "المؤقت متوقف مؤقتاً." : "المؤقت يعمل.";
+    };
+
+    window.resetSessionTimer = () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerElapsedSec = 0;
+      timerStartDate = null;
+      timerPaused = false;
+      const mins = Number(document.getElementById("sessionDurationSelect").value) || 60;
+      timerDurationSec = mins * 60;
+      renderTimerDisplay();
+    };
+
+    document.getElementById("sessionDurationSelect").addEventListener("change", (e) => {
+      timerDurationSec = (Number(e.target.value) || 60) * 60;
+      renderTimerDisplay();
+    });
+
+    window.setIdentityMode = (mode) => {
+      identityMode = mode;
+      const isAnon = mode === "anonymous";
+      document.getElementById("idRealBtn").classList.toggle("active", !isAnon);
+      document.getElementById("idAnonBtn").classList.toggle("active", isAnon);
+      document.getElementById("nameLabel").textContent = isAnon ? "الاسم المستعار أو الرمز" : "الاسم";
+      const nameInput = document.getElementById("bookName");
+      nameInput.placeholder = isAnon ? "مثال: مجهول أو حرف أول" : "مثال: الاسم الأول أو الكنية";
+      if (isAnon && !nameInput.value.trim()) nameInput.value = "مجهول";
+      if (!isAnon && nameInput.value.trim() === "مجهول") nameInput.value = "";
+    };
+
+    window.updatePaymentDetails = () => {
+      const method = document.getElementById("bookPaymentMethod").value;
+      const text = PAYMENT_INFO[method] || "";
+      document.getElementById("paymentDetailsBox").innerHTML =
+        `<div><strong>بيانات ${escapeHtml(method)}:</strong> ${escapeHtml(text)}</div>` +
+        `<div class="row" style="margin-top:6px;"><button type="button" class="btn secondary small" onclick="copyPaymentText()">نسخ بيانات الدفع</button></div>`;
+    };
+
+    window.copyPaymentText = async () => {
+      const method = document.getElementById("bookPaymentMethod").value;
+      const text = `${method}: ${PAYMENT_INFO[method] || ""}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("تم نسخ بيانات الدفع");
+      } catch {
+        prompt("انسخ البيانات:", text);
+      }
+    };
+
+    updatePaymentDetails();
+    renderTimerDisplay();
 
     async function initFirebase() {
       const dot = document.getElementById("dbDot");
@@ -304,14 +493,29 @@
     };
 
     window.createBooking = async () => {
-      const name = (document.getElementById("bookName").value || "مجهول").trim();
+      const rawName = document.getElementById("bookName").value.trim();
+      const name = rawName || (identityMode === "anonymous" ? "مجهول" : "غير محدد");
+      const phone = document.getElementById("bookPhone").value.trim();
       const type = document.getElementById("bookType").value;
+      const durationMin = Number(document.getElementById("bookDuration").value) || 60;
       const slot = document.getElementById("bookSlot").value;
+      const paymentMethod = document.getElementById("bookPaymentMethod").value;
+      const paymentRef = document.getElementById("bookPaymentRef").value.trim();
       const note = document.getElementById("bookNote").value.trim();
       const code = "AMAN-" + Math.floor(1000 + Math.random() * 9000);
 
       const payload = {
-        code, name, type, slot, note,
+        code,
+        name,
+        identityType: identityMode,
+        phone,
+        type,
+        durationMin,
+        slot,
+        paymentMethod,
+        paymentRef,
+        paymentStatus: "pending_verification",
+        note,
         status: "pending",
         createdAt: serverTimestamp()
       };
@@ -319,16 +523,21 @@
       try {
         if (db) await addDoc(collection(db, "bookings"), payload);
         document.getElementById("bookingResult").innerHTML =
-          `تم تسجيل الحجز. كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong> — ` +
-          `<button class="btn secondary small" onclick="openRoomWithCode('${escapeHtml(code)}')">ادخل الغرفة الآن</button>`;
+          `تم تسجيل الحجز (${identityMode === "anonymous" ? "مجهول" : "هوية حقيقية"} - ${durationMin} دقيقة). كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong> — ` +
+          `<button class="btn secondary small" onclick="openRoomWithCode('${escapeHtml(code)}', ${durationMin})">ادخل الغرفة الآن</button>`;
       } catch (e) {
         console.error(e);
         document.getElementById("bookingResult").textContent = "تعذر حفظ الحجز: " + (e.message || e);
       }
     };
 
-    window.openRoomWithCode = (code) => {
+    window.openRoomWithCode = (code, durationMin) => {
       document.getElementById("roomCodeInput").value = code;
+      if (durationMin === 90 || durationMin === 60) {
+        document.getElementById("sessionDurationSelect").value = String(durationMin);
+        timerDurationSec = durationMin * 60;
+        renderTimerDisplay();
+      }
       openPanel("room");
       window.joinRoom();
     };
@@ -510,27 +719,78 @@
         snap.forEach(d => items.push({ id: d.id, ...d.data() }));
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
-        list.innerHTML = items.map(b => `
-          <div class="booking-item">
-            <div><strong>${escapeHtml(b.name || "مجهول")}</strong> — <span class="badge">${escapeHtml(b.code || "")}</span></div>
-            <div class="notice">${escapeHtml(b.type || "")} | ${escapeHtml(b.slot || "بدون موعد")} | الحالة: ${escapeHtml(b.status || "pending")}</div>
-            ${b.note ? `<div class="notice">ملاحظة: ${escapeHtml(b.note)}</div>` : ""}
-            <div class="row">
-              <button class="btn small" onclick="openRoomWithCode('${escapeHtml(b.code || "")}')">دخول الغرفة</button>
-              <button class="btn secondary small" onclick="markBookedDone('${escapeHtml(b.id)}')">تأكيد/إنهاء</button>
+        const notesMap = {};
+        for (const b of items) {
+          if (!b.code) continue;
+          try {
+            const noteSnap = await getDoc(doc(db, "case_notes", b.code));
+            if (noteSnap.exists()) notesMap[b.code] = noteSnap.data().note || "";
+          } catch {}
+        }
+
+        list.innerHTML = items.map(b => {
+          const idLabel = b.identityType === "anonymous" ? "هوية مجهولة" : "هوية حقيقية";
+          const codeId = escapeHtml(b.code || "");
+          const noteVal = escapeHtml(notesMap[b.code] || "");
+          return `
+            <div class="booking-item">
+              <div>
+                <strong>${escapeHtml(b.name || "مجهول")}</strong>
+                <span class="badge">${codeId}</span>
+                <span class="badge">${idLabel}</span>
+              </div>
+              <div class="notice">
+                ${escapeHtml(b.type || "")} (${escapeHtml(String(b.durationMin || 60))} د) |
+                الدفع: ${escapeHtml(b.paymentMethod || "غير محدد")} (${escapeHtml(b.paymentStatus || "pending_verification")}) |
+                الحالة: ${escapeHtml(b.status || "pending")}
+              </div>
+              ${b.phone ? `<div class="notice">هاتف: ${escapeHtml(b.phone)}</div>` : ""}
+              ${b.paymentRef ? `<div class="notice">مرجع الدفع: ${escapeHtml(b.paymentRef)}</div>` : ""}
+              ${b.slot ? `<div class="notice">الموعد: ${escapeHtml(b.slot)}</div>` : ""}
+              ${b.note ? `<div class="notice">ملاحظة الحجز: ${escapeHtml(b.note)}</div>` : ""}
+
+              <label style="margin-top:8px;">ملاحظات خاصة بالحالة (سرية - للأخصائي فقط)</label>
+              <textarea id="note-${codeId}" rows="2" placeholder="اكتب تشخيص مبدئي، خطة، أو متابعة...">${noteVal}</textarea>
+              <div class="row">
+                <button class="btn small" onclick="saveCaseNote('${codeId}')">حفظ النوت</button>
+                <button class="btn secondary small" onclick="openRoomWithCode('${codeId}', ${Number(b.durationMin) || 60})">دخول الغرفة</button>
+                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'confirmed', 'verified')">تأكيد الدفع والحجز</button>
+                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'completed')">إنهاء الجلسة</button>
+              </div>
+              <div id="note-status-${codeId}" class="notice"></div>
             </div>
-          </div>
-        `).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`;
+          `;
+        }).join("") || `<div class="notice">لا توجد حجوزات بعد.</div>`;
       } catch (e) {
         console.error(e);
         list.innerHTML = `<div class="notice">تعذر تحميل الحجوزات: ${escapeHtml(e.message || e)}</div>`;
       }
     };
 
-    window.markBookedDone = async (id) => {
-      if (!db || !id) return;
+    window.saveCaseNote = async (roomCode) => {
+      if (!db || !isSpecialistMode || !roomCode) return;
+      const ta = document.getElementById("note-" + roomCode);
+      const statusEl = document.getElementById("note-status-" + roomCode);
+      if (!ta) return;
       try {
-        await updateDoc(doc(db, "bookings", id), { status: "confirmed" });
+        await setDoc(doc(db, "case_notes", roomCode), {
+          roomCode,
+          note: ta.value,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        if (statusEl) statusEl.textContent = "تم حفظ الملاحظة الخاصة بالحالة.";
+      } catch (e) {
+        console.error(e);
+        if (statusEl) statusEl.textContent = "تعذر حفظ الملاحظة: " + (e.message || e);
+      }
+    };
+
+    window.updateBookingStatus = async (id, status, paymentStatus) => {
+      if (!db || !isSpecialistMode || !id) return;
+      const updatePayload = { status };
+      if (paymentStatus) updatePayload.paymentStatus = paymentStatus;
+      try {
+        await updateDoc(doc(db, "bookings", id), updatePayload);
         await loadBookings();
       } catch (e) {
         console.error(e);
