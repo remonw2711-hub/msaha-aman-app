@@ -194,13 +194,18 @@
       </div>
     </section>
 
-    <!-- 2. غرفة الجلسة (شات + صور + مكالمات + تايمر) -->
+    <!-- 2. غرفة الجلسة (شات + صور + مكالمات + تايمر + إشعارات) -->
     <section id="panel-room" class="card panel">
       <h2>غرفة الجلسة الخاصة</h2>
       <div class="row" style="margin-top:0;">
         <input id="roomCodeInput" placeholder="أدخل كود الغرفة (مثال: AMAN-1234)" style="flex:1;" />
         <button class="btn" onclick="joinRoom()">دخول</button>
       </div>
+
+      <div class="row">
+        <button class="btn secondary small" onclick="enableClientNotifications()">تفعيل إشعارات الغرفة (بدون رقم أو اسم)</button>
+      </div>
+      <div id="roomPushStatus" class="notice"></div>
 
       <div class="timer-box">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -283,8 +288,10 @@
         <div class="row">
           <button class="btn small" onclick="loginSpecialistAuth()">تسجيل دخول Firebase</button>
           <button class="btn secondary small" onclick="logoutSpecialistAuth()">تسجيل خروج</button>
+          <button class="btn secondary small" onclick="enableSpecialistNotifications()">تفعيل إشعارات الأخصائي</button>
         </div>
         <div id="authStatusMsg" class="notice"></div>
+        <div id="adminPushStatus" class="notice"></div>
       </div>
 
       <div class="row" style="margin-top:0;">
@@ -311,8 +318,12 @@
       getFirestore, collection, addDoc, query, where,
       onSnapshot, getDocs, updateDoc, doc, setDoc, getDoc, serverTimestamp, limit
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getMessaging, getToken, onMessage
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
     const SPECIALIST_NAME = "أخصائي نفسي ريمون وحيد";
+    const VAPID_KEY = "BDFoLDXXDiifWE_tdZYaaZiLFxihfe1zo4UZByJqnNTusPyI5hiJpRjdzPqnl0vXINL0BWH2OKxqr9RfjbszCb8";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAseWCKpeFbCf4c1fBJVPjNTuHwrTjRmUU",
@@ -337,6 +348,7 @@
 
     let db = null;
     let auth = null;
+    let messaging = null;
     let currentUser = null;
     let currentRoom = "";
     let unsubChat = null;
@@ -360,6 +372,87 @@
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
     }
+
+    function isIosNotInstalled() {
+      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+      return isIos && !isStandalone;
+    }
+
+    async function requestAndGetFcmToken() {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        throw new Error("المتصفح لا يدعم الإشعارات.");
+      }
+      if (isIosNotInstalled()) {
+        throw new Error("على آيفون: اضغط مشاركة ← إضافة إلى الشاشة الرئيسية، ثم افتح التطبيق من الأيقونة لتفعيل الإشعارات.");
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("يجب الضغط على «سماح» لتفعيل الإشعارات.");
+      }
+      const registration = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+      const token = await getToken(messaging, {
+        vapidKey: VAPID_KEY,
+        serviceWorkerRegistration: registration
+      });
+      if (!token) throw new Error("تعذر استخراج معرّف الجهاز للإشعارات.");
+      return token;
+    }
+
+    window.enableClientNotifications = async (explicitRoomCode) => {
+      const roomCode = (explicitRoomCode || currentRoom || document.getElementById("roomCodeInput").value || "").trim().toUpperCase();
+      const statusEl = document.getElementById("roomPushStatus");
+      if (!roomCode) {
+        if (statusEl) statusEl.textContent = "ادخل كود الغرفة أولاً لتفعيل إشعاراتها.";
+        return alert("ادخل كود الغرفة أولاً");
+      }
+      if (!messaging || !db) {
+        if (statusEl) statusEl.textContent = "جاري تجهيز الاتصال بـ Firebase، حاول بعد ثوانٍ.";
+        return;
+      }
+      try {
+        if (statusEl) statusEl.textContent = "جاري تفعيل الإشعارات...";
+        const token = await requestAndGetFcmToken();
+        await setDoc(doc(db, "push_tokens", roomCode), {
+          token,
+          role: "client",
+          roomCode,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        if (statusEl) statusEl.textContent = "تم تفعيل إشعارات الغرفة بنجاح (بدون اسم أو رقم).";
+        alert("تم تفعيل إشعارات الغرفة " + roomCode);
+      } catch (e) {
+        console.error(e);
+        if (statusEl) statusEl.textContent = e.message || String(e);
+        alert(e.message || "تعذر تفعيل الإشعارات");
+      }
+    };
+
+    window.enableSpecialistNotifications = async () => {
+      const statusEl = document.getElementById("adminPushStatus");
+      if (!auth?.currentUser) {
+        if (statusEl) statusEl.textContent = "سجّل دخول Firebase أولاً قبل تفعيل الإشعارات.";
+        return alert("سجّل دخول Firebase أولاً");
+      }
+      if (!messaging || !db) {
+        if (statusEl) statusEl.textContent = "جاري تجهيز الاتصال بـ Firebase.";
+        return;
+      }
+      try {
+        if (statusEl) statusEl.textContent = "جاري تفعيل إشعارات الأخصائي...";
+        const token = await requestAndGetFcmToken();
+        await setDoc(doc(db, "push_tokens", "admin_" + auth.currentUser.uid), {
+          token,
+          role: "admin",
+          uid: auth.currentUser.uid,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        if (statusEl) statusEl.textContent = "تم تفعيل إشعارات الأخصائي على هذا الجهاز.";
+      } catch (e) {
+        console.error(e);
+        if (statusEl) statusEl.textContent = e.message || String(e);
+      }
+    };
 
     function formatClock(date) {
       if (!date) return "--:--";
@@ -518,6 +611,18 @@
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         auth = getAuth(app);
+        try {
+          messaging = getMessaging(app);
+          onMessage(messaging, (payload) => {
+            const title = payload.data?.title || payload.notification?.title || "مساحة أمان";
+            const body = payload.data?.body || payload.notification?.body || "لديك تحديث جديد في غرفتك.";
+            if (Notification.permission === "granted") {
+              new Notification(title, { body });
+            }
+          });
+        } catch (mErr) {
+          console.warn("FCM init skipped:", mErr);
+        }
         onAuthStateChanged(auth, (user) => {
           syncAuthUi(user);
         });
@@ -594,8 +699,11 @@
       try {
         if (db) await addDoc(collection(db, "bookings"), payload);
         document.getElementById("bookingResult").innerHTML =
-          `تم تسجيل الحجز (${identityMode === "anonymous" ? "مجهول" : "هوية حقيقية"} - ${durationMin} دقيقة). كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong> — ` +
-          `<button class="btn secondary small" onclick="openRoomWithCode('${escapeHtml(code)}', ${durationMin})">ادخل الغرفة الآن</button>`;
+          `تم تسجيل الحجز (${identityMode === "anonymous" ? "مجهول" : "هوية حقيقية"} - ${durationMin} دقيقة). كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong>` +
+          `<div class="row">` +
+          `<button class="btn secondary small" onclick="openRoomWithCode('${escapeHtml(code)}', ${durationMin})">ادخل الغرفة الآن</button>` +
+          `<button class="btn small" onclick="enableClientNotifications('${escapeHtml(code)}')">تفعيل التنبيهات (بدون رقم أو اسم)</button>` +
+          `</div>`;
       } catch (e) {
         console.error(e);
         document.getElementById("bookingResult").textContent = "تعذر حفظ الحجز: " + (e.message || e);
