@@ -324,6 +324,7 @@
 
     const SPECIALIST_NAME = "أخصائي نفسي ريمون وحيد";
     const VAPID_KEY = "BDFoLDXXDiifWE_tdZYaaZiLFxihfe1zo4UZByJqnNTusPyI5hiJpRjdzPqnl0vXINL0BWH2OKxqr9RfjbszCb8";
+    const PUSH_WORKER_URL = "https://msaha-aman-push.remon-w-2711.workers.dev";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAseWCKpeFbCf4c1fBJVPjNTuHwrTjRmUU",
@@ -371,6 +372,19 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    async function notifyPushWorker(payload) {
+      if (!PUSH_WORKER_URL) return;
+      try {
+        await fetch(PUSH_WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.warn("Push worker notify skipped:", err);
+      }
     }
 
     function isIosNotInstalled() {
@@ -698,6 +712,12 @@
 
       try {
         if (db) await addDoc(collection(db, "bookings"), payload);
+        await notifyPushWorker({
+          target: "admin",
+          roomCode: code,
+          title: "حجز جديد - مساحة أمان",
+          body: `غرفة ${code} (${type} - ${durationMin} د)`
+        });
         document.getElementById("bookingResult").innerHTML =
           `تم تسجيل الحجز (${identityMode === "anonymous" ? "مجهول" : "هوية حقيقية"} - ${durationMin} دقيقة). كود غرفتك السري: <strong class="badge">${escapeHtml(code)}</strong>` +
           `<div class="row">` +
@@ -797,15 +817,22 @@
       document.getElementById("uploadStatus").textContent = "جاري الإرسال...";
       try {
         const imageUrl = await uploadImageIfNeeded();
+        const sender = isSpecialistMode ? "specialist" : "client";
         if (db) {
           await addDoc(collection(db, "messages"), {
             roomCode: currentRoom,
-            sender: isSpecialistMode ? "specialist" : "client",
+            sender,
             text,
             imageUrl,
             createdAt: serverTimestamp()
           });
         }
+        await notifyPushWorker({
+          target: sender === "specialist" ? "client" : "admin",
+          roomCode: currentRoom,
+          title: sender === "specialist" ? SPECIALIST_NAME : `رسالة في غرفة ${currentRoom}`,
+          body: imageUrl ? "تم إرسال مرفق صورة في الغرفة." : "لديك رسالة جديدة في الغرفة."
+        });
         input.value = "";
         pendingImageFile = null;
         pendingImageDataUrl = "";
@@ -950,8 +977,8 @@
               <div class="row">
                 <button class="btn small" onclick="saveCaseNote('${codeId}')">حفظ النوت</button>
                 <button class="btn secondary small" onclick="openRoomWithCode('${codeId}', ${Number(b.durationMin) || 60})">دخول الغرفة</button>
-                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'confirmed', 'verified')">تأكيد الدفع والحجز</button>
-                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'completed')">إنهاء الجلسة</button>
+                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'confirmed', 'verified', '${codeId}')">تأكيد الدفع والحجز</button>
+                <button class="btn secondary small" onclick="updateBookingStatus('${escapeHtml(b.id)}', 'completed', undefined, '${codeId}')">إنهاء الجلسة</button>
               </div>
               <div id="note-status-${codeId}" class="notice"></div>
             </div>
@@ -988,12 +1015,22 @@
       }
     };
 
-    window.updateBookingStatus = async (id, status, paymentStatus) => {
+    window.updateBookingStatus = async (id, status, paymentStatus, roomCode) => {
       if (!db || !isSpecialistMode || !id) return;
       const updatePayload = { status };
       if (paymentStatus) updatePayload.paymentStatus = paymentStatus;
       try {
         await updateDoc(doc(db, "bookings", id), updatePayload);
+        if (roomCode) {
+          await notifyPushWorker({
+            target: "client",
+            roomCode,
+            title: SPECIALIST_NAME,
+            body: status === "confirmed"
+              ? "تم تأكيد الدفع وحجز جلستك. يمكنك الدخول لغرفتك."
+              : "تم إنهاء الجلسة. شكراً لثقتك."
+          });
+        }
         await loadBookings(true);
       } catch (e) {
         console.error(e);
