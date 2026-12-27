@@ -20,6 +20,7 @@
       --border: #ecd9e0;
       --ok: #16a34a;
       --warn: #d97706;
+      --danger: #b91c1c;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--ink); min-height: 100vh; padding-bottom: 88px; }
@@ -59,6 +60,7 @@
       font-weight: 700; cursor: pointer; background: var(--primary); color: #fff;
     }
     .btn.secondary { background: var(--soft-pink); color: var(--ink); }
+    .btn.danger { background: var(--danger); color: #fff; }
     .btn.small { padding: 7px 11px; font-size: 12px; }
     .choice-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
     .choice-btn {
@@ -77,6 +79,13 @@
     .timer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
     .timer-stat { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
     .timer-stat strong { display: block; color: var(--primary); font-size: 14px; }
+    .voice-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+      background: #fffafb; margin-top: 10px;
+    }
+    .voice-timer { font-weight: 700; font-size: 13px; color: var(--primary); }
+    .voice-timer.recording { color: var(--danger); }
     .chat-box {
       height: 290px; overflow-y: auto; border: 1px solid var(--border);
       border-radius: 14px; padding: 10px; background: #fffafb; margin-top: 10px;
@@ -86,7 +95,8 @@
     .msg.me { align-self: flex-start; background: var(--primary); color: #fff; }
     .msg.other { align-self: flex-end; background: var(--soft-pink); color: var(--ink); }
     .msg img { max-width: 100%; border-radius: 10px; margin-top: 6px; display: block; }
-    .msg-meta { font-size: 10px; opacity: 0.75; margin-top: 4px; }
+    .msg audio { width: 100%; min-width: 210px; margin-top: 6px; height: 36px; }
+    .msg-meta { font-size: 10px; opacity: 0.78; margin-top: 4px; }
     .call-frame {
       width: 100%; height: 340px; border: 1px solid var(--border);
       border-radius: 14px; margin-top: 10px; display: none; background: #111;
@@ -194,7 +204,7 @@
       </div>
     </section>
 
-    <!-- 2. غرفة الجلسة (شات + صور + مكالمات + تايمر + إشعارات) -->
+    <!-- 2. غرفة الجلسة (شات + صور + صوت طويل + مكالمات + تايمر + إشعارات) -->
     <section id="panel-room" class="card panel">
       <h2>غرفة الجلسة الخاصة</h2>
       <div class="row" style="margin-top:0;">
@@ -239,7 +249,19 @@
       <iframe id="callFrame" class="call-frame" allow="camera; microphone; fullscreen; display-capture"></iframe>
 
       <div id="chatBox" class="chat-box">
-        <div class="notice" style="text-align:center;">ادخل بكود الغرفة لبدء المحادثة ومشاركة الصور.</div>
+        <div class="notice" style="text-align:center;">ادخل بكود الغرفة لبدء المحادثة ومشاركة الصور والرسائل الصوتية.</div>
+      </div>
+
+      <div class="voice-bar">
+        <div>
+          <span id="voiceTimer" class="voice-timer">00:00</span>
+          <span class="notice" style="margin-right:6px;">تسجيل صوتي مفتوح (5–10+ دقايق)</span>
+        </div>
+        <div class="row" style="margin:0;">
+          <button id="voiceStartBtn" type="button" class="btn secondary small" onclick="startVoiceRecording()">تسجيل صوت</button>
+          <button id="voiceStopBtn" type="button" class="btn small" onclick="stopAndSendVoiceRecording()" disabled>إيقاف وإرسال</button>
+          <button id="voiceCancelBtn" type="button" class="btn danger small" onclick="cancelVoiceRecording()" disabled>إلغاء</button>
+        </div>
       </div>
 
       <div class="row">
@@ -343,8 +365,8 @@
       "تنسيق لاحق": "لا يلزم تحويل الآن؛ سيتم الاتفاق على الدفع بعد التقييم الأولي"
     };
 
-    const CLOUDINARY_CLOUD_NAME = "";
-    const CLOUDINARY_UPLOAD_PRESET = "";
+    const CLOUDINARY_CLOUD_NAME = "x3tj6gev";
+    const CLOUDINARY_UPLOAD_PRESET = "msaha_aman_audio";
     const ADMIN_PIN = "remonwaheed28";
 
     let db = null;
@@ -357,6 +379,13 @@
     let pendingImageFile = null;
     let isSpecialistMode = false;
     let identityMode = "verified";
+
+    // Voice recording state (long-form 5-10+ min)
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let voiceTimerInterval = null;
+    let voiceElapsedSec = 0;
+    let voiceCancelRequested = false;
 
     // Session timer state
     let timerInterval = null;
@@ -373,6 +402,213 @@
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
     }
+
+    function formatClock(date) {
+      if (!date) return "--:--";
+      return date.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return String(m).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+    }
+
+    function setVoiceUiState(state) {
+      const startBtn = document.getElementById("voiceStartBtn");
+      const stopBtn = document.getElementById("voiceStopBtn");
+      const cancelBtn = document.getElementById("voiceCancelBtn");
+      const timerEl = document.getElementById("voiceTimer");
+
+      if (state === "recording") {
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        cancelBtn.disabled = false;
+        timerEl.classList.add("recording");
+      } else if (state === "uploading") {
+        startBtn.disabled = true;
+        stopBtn.disabled = true;
+        cancelBtn.disabled = true;
+        timerEl.classList.remove("recording");
+      } else {
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        cancelBtn.disabled = true;
+        timerEl.classList.remove("recording");
+      }
+    }
+
+    function pickSupportedAudioMimeType() {
+      if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+        return "";
+      }
+      const candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus"
+      ];
+      return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    }
+
+    function audioExtensionFromMime(mime) {
+      const m = String(mime || "").toLowerCase();
+      if (m.includes("mp4") || m.includes("m4a") || m.includes("aac")) return "m4a";
+      if (m.includes("ogg")) return "ogg";
+      return "webm";
+    }
+
+    window.startVoiceRecording = async () => {
+      if (!currentRoom) return alert("ادخل غرفة بكود أولاً");
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        return alert("المتصفح لا يدعم التسجيل الصوتي المباشر.");
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+
+        const mimeType = pickSupportedAudioMimeType();
+        audioChunks = [];
+        voiceElapsedSec = 0;
+        voiceCancelRequested = false;
+
+        mediaRecorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            audioChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.start(1000);
+        setVoiceUiState("recording");
+        document.getElementById("voiceTimer").textContent = "00:00";
+        document.getElementById("uploadStatus").textContent = "جاري التسجيل... يمكنك التحدث لعدة دقائق.";
+
+        voiceTimerInterval = setInterval(() => {
+          voiceElapsedSec++;
+          document.getElementById("voiceTimer").textContent = formatDuration(voiceElapsedSec);
+        }, 1000);
+      } catch (err) {
+        console.error(err);
+        setVoiceUiState("idle");
+        document.getElementById("uploadStatus").textContent = "تعذر تشغيل الميكروفون: " + (err.message || err);
+      }
+    };
+
+    async function uploadAudioToCloudinary(audioBlob, durationSec) {
+      if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+        throw new Error("إعدادات Cloudinary غير مكتملة.");
+      }
+      const ext = audioExtensionFromMime(audioBlob.type);
+      const formData = new FormData();
+      formData.append("file", audioBlob, `voice_${Date.now()}.${ext}`);
+      formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+      formData.append("resource_type", "video");
+
+      const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/video/upload`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok || !data.secure_url) {
+        throw new Error(data?.error?.message || "فشل رفع التسجيل الصوتي إلى Cloudinary.");
+      }
+
+      return {
+        audioUrl: data.secure_url,
+        duration: Math.max(1, Math.round(data.duration || durationSec || 1)),
+        audioMime: audioBlob.type || `audio/${ext}`
+      };
+    }
+
+    window.stopAndSendVoiceRecording = () => {
+      if (!mediaRecorder || mediaRecorder.state === "inactive") return;
+      const recordedSeconds = voiceElapsedSec;
+      clearInterval(voiceTimerInterval);
+      voiceTimerInterval = null;
+      setVoiceUiState("uploading");
+      document.getElementById("uploadStatus").textContent = "جاري رفع التسجيل الصوتي إلى Cloudinary...";
+
+      const recorderRef = mediaRecorder;
+      recorderRef.onstop = async () => {
+        const tracks = recorderRef.stream?.getTracks() || [];
+        tracks.forEach((t) => t.stop());
+
+        if (voiceCancelRequested) {
+          audioChunks = [];
+          voiceElapsedSec = 0;
+          document.getElementById("voiceTimer").textContent = "00:00";
+          document.getElementById("uploadStatus").textContent = "تم إلغاء التسجيل الصوتي.";
+          setVoiceUiState("idle");
+          return;
+        }
+
+        try {
+          const mime = recorderRef.mimeType || "audio/webm";
+          const audioBlob = new Blob(audioChunks, { type: mime });
+          audioChunks = [];
+
+          if (!audioBlob.size) {
+            throw new Error("التسجيل الصوتي فارغ.");
+          }
+
+          const uploaded = await uploadAudioToCloudinary(audioBlob, recordedSeconds);
+          const sender = isSpecialistMode ? "specialist" : "client";
+
+          if (db) {
+            await addDoc(collection(db, "messages"), {
+              roomCode: currentRoom,
+              sender,
+              type: "audio",
+              text: "",
+              imageUrl: "",
+              audioUrl: uploaded.audioUrl,
+              duration: uploaded.duration,
+              audioMime: uploaded.audioMime,
+              createdAt: serverTimestamp()
+            });
+          }
+
+          await notifyPushWorker({
+            target: sender === "specialist" ? "client" : "admin",
+            roomCode: currentRoom,
+            title: sender === "specialist" ? SPECIALIST_NAME : `رسالة صوتية في غرفة ${currentRoom}`,
+            body: `تم إرسال تسجيل صوتي (${formatDuration(uploaded.duration)}).`
+          });
+
+          voiceElapsedSec = 0;
+          document.getElementById("voiceTimer").textContent = "00:00";
+          document.getElementById("uploadStatus").textContent = "تم إرسال التسجيل الصوتي بنجاح.";
+        } catch (err) {
+          console.error(err);
+          document.getElementById("uploadStatus").textContent = "فشل إرسال الصوت: " + (err.message || err);
+        } finally {
+          setVoiceUiState("idle");
+          mediaRecorder = null;
+        }
+      };
+
+      recorderRef.stop();
+    };
+
+    window.cancelVoiceRecording = () => {
+      if (!mediaRecorder || mediaRecorder.state === "inactive") return;
+      voiceCancelRequested = true;
+      clearInterval(voiceTimerInterval);
+      voiceTimerInterval = null;
+      mediaRecorder.stop();
+    };
 
     async function notifyPushWorker(payload) {
       if (!PUSH_WORKER_URL) return;
@@ -468,18 +704,6 @@
       }
     };
 
-    function formatClock(date) {
-      if (!date) return "--:--";
-      return date.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-    }
-
-    function formatDuration(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      const m = Math.floor(s / 60);
-      const rem = s % 60;
-      return String(m).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
-    }
-
     function renderTimerDisplay() {
       const remSec = Math.max(0, timerDurationSec - timerElapsedSec);
       document.getElementById("timerElapsed").textContent = formatDuration(timerElapsedSec);
@@ -572,6 +796,7 @@
 
     updatePaymentDetails();
     renderTimerDisplay();
+    setVoiceUiState("idle");
 
     function syncAuthUi(user) {
       currentUser = user;
@@ -768,9 +993,16 @@
           const isMe = isSpecialistMode ? m.sender === "specialist" : m.sender === "client";
           const div = document.createElement("div");
           div.className = "msg " + (isMe ? "me" : "other");
+
+          const audioHtml = m.audioUrl
+            ? `<audio controls preload="metadata" src="${escapeHtml(m.audioUrl)}"></audio>` +
+              (m.duration ? `<div class="msg-meta">مدة التسجيل: ${escapeHtml(formatDuration(m.duration))}</div>` : "")
+            : "";
+
           div.innerHTML =
             (m.text ? `<div>${escapeHtml(m.text)}</div>` : "") +
             (m.imageUrl ? `<img src="${escapeHtml(m.imageUrl)}" alt="مرفق" />` : "") +
+            audioHtml +
             `<div class="msg-meta">${m.sender === "specialist" ? SPECIALIST_NAME : "العميل"}</div>`;
           box.appendChild(div);
         });
@@ -822,8 +1054,11 @@
           await addDoc(collection(db, "messages"), {
             roomCode: currentRoom,
             sender,
+            type: imageUrl ? "image" : "text",
             text,
             imageUrl,
+            audioUrl: "",
+            duration: 0,
             createdAt: serverTimestamp()
           });
         }
